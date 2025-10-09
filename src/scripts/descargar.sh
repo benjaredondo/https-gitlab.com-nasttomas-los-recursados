@@ -1,59 +1,42 @@
 #!/bin/bash
 
-# Descripción: Descarga una imagen desde una URL y la nombra de forma única basándose en su suma de verificación (SHA256).
-# Se requiere la URL. La clase es opcional.
+IMAGES_DIR="/imagenes"
+BASE_URL="https://tuia-edp.org/random-image"
+CLASS="$1"
 
-if [ $# -lt 1 ]; then
-    echo " se debe ingresar: $0  <URL_IMAGEN> [CLASE_OPCIONAL]"
-    exit 1 
+if [ -n "$CLASS" ]; then
+    URL="$BASE_URL?category=$CLASS"
+else
+    URL="$BASE_URL"
 fi
 
-URL_IMAGEN="$1"
-CLASE="$2" #opcional
-directorio_imagenes=~/tpci2025/los-recursados/src/scripts/imagenes_descargadas
+# Descarga la imagen a un archivo temporal
+TMPFILE=$(mktemp)
+if ! wget -q -O "$TMPFILE" "$URL"; then
+    echo "Error: No se pudo descargar la imagen." >&2
+    rm -f "$TMPFILE"
+    exit 2
+fi
 
-# 
-# Se usa -O para guardar el archivo con un nombre diferente al original.
-# Se usa -q para modo silencioso.
-NOMBRE_TEMPORAL="descarga_temporal.jpg"
+# Calcula el hash para nombre único
+HASH=$(sha256sum "$TMPFILE" | awk '{print $1}')
 
-	wget -q -O   "$NOMBRE_TEMPORAL" "$URL_IMAGEN" 
+if [ -n "$CLASS" ]; then
+    FILENAME="${CLASS}_${HASH}.jpg"
+else
+    FILENAME="${HASH}.jpg"
+fi
 
+DEST="$IMAGES_DIR/$FILENAME"
 
-if [ $? -eq 0 ]; then
-    echo "imagen descargada correctamente  (código de salida: $?)."
+# Si ya existe, no sobrescribe
+if [ -e "$DEST" ]; then
+    echo "La imagen ya existe: $DEST"
+    rm -f "$TMPFILE"
     exit 0
-else
-	rm -r "$NOMBRE_TEMPORAL"
-	
-
 fi
 
-
-# Ejecutamos 'sha256sum'  y usamos comillas invertidas (`)  para capturar su salida.
-# Luego usamos 'cut' para obtener solo la suma (el primer campo).
-Hash=$( sha256sum "$NOMBRE_TEMPORAL" | cut -d ' ' -f 1 )
-
-
-if [ -z "$CLASE" ]; then
-    # Si la clase está vacía el nombre es solo el hash.
-    NOMBRE_FINAL="${Hash}.jpg"
-else
-    # Si la clase no está vacía, se concatena.
-    # El comando 'tr' puede usarse para reemplazar caracteres.
-    CLASE_SANITIZADA=$(echo "$CLASE" | tr -d '[:punct:]' | tr '[:upper:]' '[:lower:]')
-    NOMBRE_FINAL="${Hash}_${CLASE_SANITIZADA}.jpg"	# (ejemplo: qehdeufb2eueb3ueu3_foto_perro.jpg)
-fi
-
-if [ -e "$NOMBRE_FINAL" ]; then
-    echo " La imagen ya existe localmente con este hash: $NOMBRE_FINAL"
-    rm "$NOMBRE_TEMPORAL"
-    exit 0 
-fi
-
-
-mv "$NOMBRE_TEMPORAL" "$NOMBRE_FINAL"
-mv "$NOMBRE_FINAL"  "$directorio_imagenes"
-
-echo " Imagen descargada y guardada como: $NOMBRE_FINAL, en $directorio_imagenes "
+mv "$TMPFILE" "$DEST"
+chmod 666 "$DEST"
+echo "Imagen guardada en: $DEST"
 exit 0
