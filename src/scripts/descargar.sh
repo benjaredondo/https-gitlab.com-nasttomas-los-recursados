@@ -3,7 +3,7 @@
 URL_BASE="https://tuia-edp.org/random-image"
 
 # Define la carpeta de destino
-CARPETA_DESTINO="${IMAGESDIR:-$HOME/descargas}"
+CARPETA_DESTINO="${IMAGESDIR:-$HOME/los_recursados/los-recursados/imagenes}"
 
 # Construye la URL para la descarga.
 # Si se proporciona una categoría como parámetro, la añade a la URL.
