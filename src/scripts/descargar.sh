@@ -1,53 +1,54 @@
 #!/bin/bash
 
-URL_BASE="https://tuia-edp.org/random-image"
+DOWNLOAD_URL="https://tuia-edp.org/random-image"
+CLASS="${1:-}"
 
-# Define la carpeta de destino
-CARPETA_DESTINO="${IMAGESDIR:-$HOME/los_recursados/los-recursados/imagenes}"
 
-# Construye la URL para la descarga.
-# Si se proporciona una categoría como parámetro, la añade a la URL.
-if [ -n "$*" ]; then # Usamos "$*" para comprobar si se recibió CUALQUIER argumento
-    # Guardamos todos los argumentos en una sola variable
-    CATEGORIA_ORIGINAL="$*"
-    # Ahora reemplazamos los espacios en la frase completa
-    CATEGORIA="${CATEGORIA_ORIGINAL// /%20}"
-    
-    URL_DESCARGA="${URL_BASE}?category=${CATEGORIA}"
-   
-    echo "Descargando imagen de la categoría: \"$CATEGORIA_ORIGINAL\""
-else
-    URL_DESCARGA="${URL_BASE}"
-    echo "Descargando imagen aleatoria sin categoría específica."
+IMAGESDIR="./imagenes"
+
+if [ ! -d "$IMAGESDIR" ]; then           
+    echo "Creando directorio de imágenes: $IMAGESDIR"
+    mkdir -p "$IMAGESDIR"                
+    if [ $? -ne 0 ]; then               
+        echo "ERROR: No se pudo crear el directorio de imágenes." >&2
+        exit 1                           
+    fi
 fi
 
-# Genera la marca de tiempo actual para el nombre del archivo.
-NOMBRE_BASE=$(date +"%Y%m%d_%H%M%S")
-
-# Define la extensión del archivo.
-EXTENSION=".jpg"
-
-# Construye el nombre final del archivo con marca de tiempo.
-NOMBRE_FINAL="${NOMBRE_BASE}${EXTENSION}"
-
-# Ruta completa del archivo de destino.
-RUTA_DESTINO="$CARPETA_DESTINO/$NOMBRE_FINAL"
-
-# Descarga la imagen directamente a la carpeta de destino con el nombre final.
-wget -q -O "$RUTA_DESTINO" "$URL_DESCARGA"
-
-# Verifica si la descarga fue exitosa.
-if [ $? -ne 0 ]; then
-    echo "Error al descargar la imagen desde $URL_DESCARGA."
-    # Si la descarga falló, el archivo pudo haberse creado parcialmente. Lo borramos.
-    if [ -f "$RUTA_DESTINO" ]; then
-        rm "$RUTA_DESTINO"
-    fi
+# 2. Descargar imagen temporal
+TEMP_FILE=$(mktemp --suffix=.jpg)
+echo "Descargando imagen desde $DOWNLOAD_URL..."
+if ! curl -s -L -f -o "$TEMP_FILE" "$DOWNLOAD_URL"; then
+    echo "ERROR: Falló la descarga de la imagen." >&2
+    rm -f "$TEMP_FILE"
     exit 1
-else
-    echo "----------"
-    echo "Imagen descargada correctamente con nombre: ${NOMBRE_FINAL}"
-    echo "Ubicación: ${RUTA_DESTINO}"
+fi
+
+
+
+# 4. Generar nombre único
+CHECKSUM=$(sha256sum "$TEMP_FILE" | awk '{print $1}')
+FINAL_NAME="${CHECKSUM}.jpg"
+RUTA_FINAL="$IMAGESDIR/$FINAL_NAME"
+
+# 5. Evitar duplicados
+if [ -f "$RUTA_FINAL" ]; then
+    echo "ADVERTENCIA: La imagen ($CHECKSUM) ya existe en $IMAGESDIR. No se descargó nuevamente."
+    rm -f "$TEMP_FILE"
     exit 0
+fi
+
+# 6. Guardar imagen y etiqueta opcional
+if mv "$TEMP_FILE" "$RUTA_FINAL"; then
+    echo "ÉXITO: Imagen guardada como $RUTA_FINAL"
+    if [ -n "$CLASS" ]; then
+        echo "$CLASS" > "${RUTA_FINAL%.jpg}.txt"
+        echo "Etiqueta '$CLASS' guardada."
+    fi
+    exit 0
+else
+    echo "ERROR: No se pudo mover la imagen al destino." >&2
+    rm -f "$TEMP_FILE"
+    exit 1
 fi
 
