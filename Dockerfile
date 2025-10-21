@@ -35,7 +35,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         software-properties-common \
     && rm -rf /root/.cache /tmp/* /var/lib/apt/lists/*
 
-RUN python3 -m pip install --upgrade pip && \
+RUN python3 -m pip install --no-cache-dir --ignore-installed pip && \
     python3 -m pip install --no-cache-dir urllib3 idna certifi
 
 # Instalación del modelo YOLO
@@ -54,7 +54,7 @@ RUN ollama serve & \
     pkill ollama
 
 # Instalar los programas necesarios
-RUN apt-get update && apt-get install -y --no-install-recommends curl jq jp2a iputlis-ping
+RUN apt-get update && apt-get install -y --no-install-recommends curl jq jp2a iputils-ping
 
 
 # Configuracion de la aplicación
